@@ -41,7 +41,7 @@ bash run.sh <command> [args...]
 
 Run `bash run.sh help` at any time to print the command reference.
 
-### `ls [prefix]` — list objects
+### `ls [prefix]` (to list objects)
 
 List objects in the bucket, optionally scoped to a prefix.
 
@@ -50,7 +50,7 @@ bash run.sh ls
 bash run.sh ls data/
 ```
 
-### `sync-up <local_dir> <remote_prefix> [--delete]` — upload
+### `sync-up <local_dir> <remote_prefix> [--delete]` (to upload a local dir to a remote dir)
 
 Upload a local directory to the bucket. Files are compared by size only (`--size-only`), so unchanged files are skipped. You are prompted to confirm before the upload runs.
 
@@ -58,13 +58,13 @@ Upload a local directory to the bucket. Files are compared by size only (`--size
 bash run.sh sync-up /path/to/local/data/ data/
 ```
 
-Add `--delete` to also remove remote files that no longer exist locally (mirror). This requires a second explicit confirmation:
+**note** that add the flag `--delete` to also remove remote files that no longer exist locally (mirror). This requires a second explicit confirmation:
 
 ```
 bash run.sh sync-up /path/to/local/data/ data/ --delete
 ```
 
-### `sync-down <remote_prefix> <local_dir>` — download
+### `sync-down <remote_prefix> <local_dir>` (remote -> local)
 
 Download a bucket prefix to a local directory (size-only comparison, with a confirmation prompt).
 
@@ -72,7 +72,7 @@ Download a bucket prefix to a local directory (size-only comparison, with a conf
 bash run.sh sync-down data/subset/ /path/to/local/data/subset/
 ```
 
-### `dry-rm [prefix]` — preview a delete
+### `dry-rm [prefix]` (preview a delete, dry-run)
 
 Print the recursive remove command for a prefix **without executing it**, so you can review it before running it manually.
 
@@ -80,7 +80,7 @@ Print the recursive remove command for a prefix **without executing it**, so you
 bash run.sh dry-rm data/old/
 ```
 
-### `setup` — install dependencies
+### `setup` (install dependencies)
 
 Installs `uv` if it is not already present, then runs `uv sync`.
 
