@@ -1,9 +1,19 @@
 [project]
 name = "r2-sync-util"
-version = "0.1.0"
-description = "Add your description here"
+version = "0.2.0"
+description = "A small wrapper around `aws s3` for Cloudflare R2 buckets"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "awscli>=1.45.56",
 ]
+
+[project.scripts]
+r2-sync = "r2_sync_util.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/r2_sync_util"]
