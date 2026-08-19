@@ -10,14 +10,55 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # When running from a checkout (src/r2_sync_util/run.sh) this is the repo root.
 PROJECT_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
 
+# --- Global options --------------------------------------------------------
+# `--env-file <path>` (or `--env-file=<path>`, `-e <path>`) may appear anywhere
+# on the command line; it is pulled out here so the per-command argument
+# positions below stay unchanged.
+CLI_ENV_FILE=""
+
+parse_global_opts() {
+    local args=() arg
+    while [ $# -gt 0 ]; do
+        arg="$1"
+        case "$arg" in
+            --env-file | -e)
+                if [ $# -lt 2 ]; then
+                    echo "Error: $arg requires a path argument." >&2
+                    exit 1
+                fi
+                CLI_ENV_FILE="$2"
+                shift 2
+                ;;
+            --env-file=*)
+                CLI_ENV_FILE="${arg#--env-file=}"
+                if [ -z "$CLI_ENV_FILE" ]; then
+                    echo "Error: --env-file requires a path argument." >&2
+                    exit 1
+                fi
+                shift
+                ;;
+            *)
+                args+=("$arg")
+                shift
+                ;;
+        esac
+    done
+    ARGS=(${args[@]+"${args[@]}"})
+}
+
+ARGS=()
+parse_global_opts "$@"
+set -- ${ARGS[@]+"${ARGS[@]}"}
+
 MODE="${1:-help}"
 
 # --- Configuration ---------------------------------------------------------
 # Settings are read from the first file that defines them, in this order:
-#   1. $R2_SYNC_ENV_FILE           (explicit override)
-#   2. ./.env                      (project-local, as before)
-#   3. ${XDG_CONFIG_HOME:-~/.config}/r2-sync/env   (per-user)
-#   4. /etc/r2-sync/env            (system-wide, for shared installs)
+#   1. --env-file <path>           (command-line override)
+#   2. $R2_SYNC_ENV_FILE           (environment override)
+#   3. ./.env                      (project-local, as before)
+#   4. ${XDG_CONFIG_HOME:-~/.config}/r2-sync/env   (per-user)
+#   5. /etc/r2-sync/env            (system-wide, for shared installs)
 # Variables already exported in the environment always win, so a one-off
 # `R2_BUCKET=other r2-sync ls` works without editing any file.
 #
@@ -50,7 +91,18 @@ load_env_file() {
 }
 
 load_config() {
+    # An explicitly requested file must exist; the implicit locations may not.
+    if [ -n "$CLI_ENV_FILE" ] && [ ! -f "$CLI_ENV_FILE" ]; then
+        echo "Error: --env-file points at a missing file: $CLI_ENV_FILE" >&2
+        exit 1
+    fi
+    if [ -n "${R2_SYNC_ENV_FILE:-}" ] && [ ! -f "$R2_SYNC_ENV_FILE" ]; then
+        echo "Error: R2_SYNC_ENV_FILE points at a missing file: $R2_SYNC_ENV_FILE" >&2
+        exit 1
+    fi
+
     local candidates=()
+    [ -n "$CLI_ENV_FILE" ] && candidates+=("$CLI_ENV_FILE")
     [ -n "${R2_SYNC_ENV_FILE:-}" ] && candidates+=("$R2_SYNC_ENV_FILE")
     candidates+=("$PWD/.env")
     candidates+=("${XDG_CONFIG_HOME:-$HOME/.config}/r2-sync/env")
@@ -60,11 +112,6 @@ load_config() {
     for f in "${candidates[@]}"; do
         if [ -f "$f" ]; then load_env_file "$f"; fi
     done
-
-    if [ -n "${R2_SYNC_ENV_FILE:-}" ] && [ ! -f "$R2_SYNC_ENV_FILE" ]; then
-        echo "Error: R2_SYNC_ENV_FILE points at a missing file: $R2_SYNC_ENV_FILE" >&2
-        exit 1
-    fi
 }
 
 # --- aws resolution --------------------------------------------------------
@@ -138,7 +185,7 @@ show_config() {
     else
         echo "config files:     (none found)"
     fi
-    echo "search order:     \$R2_SYNC_ENV_FILE, ./.env, ${XDG_CONFIG_HOME:-$HOME/.config}/r2-sync/env, /etc/r2-sync/env"
+    echo "search order:     --env-file, \$R2_SYNC_ENV_FILE, ./.env, ${XDG_CONFIG_HOME:-$HOME/.config}/r2-sync/env, /etc/r2-sync/env"
     echo "R2_BUCKET:        ${R2_BUCKET:-(unset)}"
     echo "R2_END_POINT_URL: ${R2_END_POINT_URL:-(unset)}"
     if [ -n "${AWS_ACCESS_KEY_ID:-}" ]; then
@@ -261,7 +308,13 @@ usage() {
     cat <<EOF
 $PROG — a small wrapper around \`aws s3\` for Cloudflare R2 buckets.
 
-Usage: $PROG <command> [args...]
+Usage: $PROG [--env-file <path>] <command> [args...]
+
+Options:
+  --env-file <path>, -e <path>
+      Read settings from <path> before any of the default locations. May be
+      placed anywhere on the command line; the file must exist.
+      e.g. $PROG --env-file ~/.config/r2-sync/staging.env ls
 
 Commands:
   ls [prefix]
@@ -294,6 +347,7 @@ Commands:
 
 Configuration is read from the first of these that defines each variable
 (variables already set in your environment always win):
+  --env-file <path>
   \$R2_SYNC_ENV_FILE
   ./.env
   ${XDG_CONFIG_HOME:-\$HOME/.config}/r2-sync/env
