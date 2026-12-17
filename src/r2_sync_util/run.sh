@@ -238,6 +238,17 @@ sync_up() {
         delete_flag="--delete"
     fi
 
+    # backups/ is append-only: some files there (e.g. david_raw's
+    # *_preprocessed.wav) exist only in R2 and were deleted locally, so a
+    # mirroring --delete would destroy the only copy.
+    local norm="${target_path#./}"
+    norm="${norm#"${norm%%[!/]*}"}"
+    if [ -n "$delete_flag" ] && [[ "$norm" == backups/* || "$norm" == "/" || -z "$norm" ]]; then
+        echo "Error: --delete is not allowed for '$target_path': it covers backups/, which is append-only" >&2
+        echo "(it holds files whose local copies were removed). Rerun without --delete." >&2
+        return 1
+    fi
+
     local src="$local_path"
     local dest="s3://$R2_BUCKET/$target_path"
 
@@ -329,6 +340,7 @@ Commands:
   sync-up <local_dir> <remote_prefix> [--delete]
       Upload a local directory to the bucket (size-only comparison).
       Pass --delete to also remove remote files missing locally (double-confirmed).
+      --delete is refused for anything under backups/ (append-only) and the bucket root.
       e.g. $PROG sync-up /path/to/local/data/ data/
            $PROG sync-up /path/to/local/data/ data/ --delete
 
