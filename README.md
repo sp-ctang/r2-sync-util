@@ -160,5 +160,6 @@ src/r2_sync_util/run.sh     the implementation
 - Remote paths are relative to the bucket root; use `r2-sync ls` to discover the top-level prefixes in your bucket.
 - All operations use `--region auto`, the correct value for Cloudflare R2.
 - Nothing deletes by default. Only `sync-up --delete` can remove remote files, and only after two confirmations.
+- **`backups/` is append-only.** `sync-up --delete` refuses any target under `backups/` (and the bucket root), because some files there exist only in R2: david_raw's `*_preprocessed.wav` tracks were removed from the NFS on 2026-12-17 after being backed up. Never point `rclone sync` or `aws s3 sync --delete` at it either; use `rclone copy` / `sync-up` without `--delete`.
 - Confirmation prompts refuse to proceed when stdin is not a terminal, so destructive paths cannot run unattended by accident.
 - **Architecture:** one `uv.lock` covers both `x86_64` and `aarch64`. This package is pure Python and its dependencies ship wheels for both, and `uv lock` resolves universally — so do not generate per-architecture lockfiles or add `platform_machine` markers.
